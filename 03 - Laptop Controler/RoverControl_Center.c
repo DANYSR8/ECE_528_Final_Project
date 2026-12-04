@@ -11,13 +11,72 @@ Used the following tutorial to help create this code:
 #include <stdio.h>       // printf
 #include <stdint.h>      // uint8_t, int8_t
 #include <conio.h>       // Console Functions (kbhit, getch)
+#include <time.h>        // time functions 
 
-#define PKT_SYNC       0xA5
+#define PKT_SYNC       0xA5 
 #define CMD_DRIVE      0x01
 #define CMD_STOP       0x02
 #define CMD_HEARTBEAT  0x03
 
 static uint8_t seq = 0;  // sequence number, goes up by 1 every packet, to be used by the rover to detect lost packets 
+
+// ============================ Telemetry Functions ============================
+
+// -- Telemetry Valid ---------------------------------------------
+
+// A valid telemetry follows Telemnetry ID($T), TimeElapsed(ms), Link Staus(1/0), Bump Status (1/0), Number of RX Packets Good , Number of RX Packets Bad
+//  Shorthand: $T, (ms), (1/0), (1/0), (100), (0), *Checksum
+int Telem_Valid(const char *line) 
+{
+ 
+    //finding the checksum 
+    const char *checksum_ptr = strrchr(line, '*');  // find the last '*' character in the line 
+
+    if (line[0] != '$'|| checksum_ptr == NULL )  // check if the line starts with '$' and or missing the checksum character
+    {
+        return 0;  // invalid telemetry
+    }
+
+    uint8_t checksum = 0;
+    for (const char *p = line + 1; p < checksum_ptr; p++)  // calculate the checksum by XORing all characters between '$' and '*'
+    {
+        checksum = checksum ^ (uint8_t)(*p);
+    }
+
+    return checksum == (uint8_t)strtol(checksum_ptr + 1, NULL, 16);  // compare calculated checksum with the provided checksum (converted from hex to decimal)
+
+}
+
+
+// -- Parse Telemetry Line -------------------------------------------------
+void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
+{
+
+
+    unsigned int ms,rx_good, rx_bad;
+    int link, bump;
+
+    if(!Telem_Valid(line))  // check if the telemetry line is valid
+    {
+        return;
+    }
+
+
+    if (sscanf(line, "$T,%lu,%d,%d,%lu,%lu", &ms, &link, &bump, &rx_good, &rx_bad) == 5)  // parse the telemetry line
+    {
+        printf("\rRobot %7lu ms | link %s | bump %s | rxOK %lu | rxErr %lu  ",
+        ms, link ? "LOST" : "ok  ", bump ? "YES" : "no ", rx_good, rx_bad);
+
+
+    }
+
+
+    if (csv != NULL)
+    {
+        fprintf(csv, "%llu,%lu,%d,%d,%lu,%lu\n", laptop_time, ms, link, bump, rx_good, rx_bad);
+    }
+
+}
 
 
 // ============================ Packet Functions ============================
@@ -133,9 +192,27 @@ int main(int argc, char *argv[])
 
 
 
+    // ---- Open CSV File for Telemetry Logging ----
+    char filename[64];
+    time_t now = time(NULL);
+    strftime(filename, sizeof(filename), "rover_log_%Y%m%d_%H%M%S.csv", localtime(&now));
+
+    FILE *csv = fopen(filename, "w"); // creating CSV file 
+
+    if (csv != NULL) // Inital header row for CSV file
+    {
+        fprintf(csv, ",ms,link_lost,bump,rxOK,rxErr\n");  
+        printf("Logging to %s\n", filename);
+    }
+
+    char line[128];
+    int line_len = 0; 
+
+
 
 
     // ---- Keyboard Control ----
+    int8_t    mute      = 0;        // 1 = don't print sent packets
     int8_t    left      = 0;        // current left wheel command (%)
     int8_t    right     = 0;        // current right wheel command (%)
     int       send_stop = 0;        // 1 = send one STOP on the next send
@@ -145,6 +222,9 @@ int main(int argc, char *argv[])
 
     while (1)
     {
+
+
+
         // ---- 1. Keyboard (doesn't wait) ----
         if (_kbhit())                                   // a key is waiting?
         {
@@ -156,14 +236,17 @@ int main(int argc, char *argv[])
             else if (key == 'd' || key == 'D') { left =  20; right = -20; }   // spin right
             else if (key == ' ')               { left = 0; right = 0; send_stop = 1; }  // stop
             else if (key == 'q' || key == 'Q') { break; }                     // quit
+            else if (key == 'm' || key == 'M') { mute = !mute; }                   // toggle mute
 
-            printf("Key '%c'  ->  L %d%%  R %d%%\n", key, left, right);
+            printf("\nKey '%c'  ->  L %d%%  R %d%%\n", key, left, right);
         }
+
+
 
         // --- Send a packet every 100 ms ----
         ULONGLONG now = GetTickCount64();
 
-        if (now - last_send >= 100)
+        if (mute == 0 && now - last_send >= 100)
         {
             last_send = now;
 
@@ -182,12 +265,38 @@ int main(int argc, char *argv[])
             }
         }
 
+
+        // --- Read Telemetry from Rover ----
+        char c = 0;
+        DWORD recived = 0;
+
+        while (ReadFile(port,&c,1,&recived,NULL) && recived == 1)  // read one byte at a time
+        {
+            if (c == '\n')  // end of line
+            {
+                line[line_len] = '\0';
+                Handle_Telemetry(line, csv, GetTickCount64());
+                line_len = 0;  
+
+            }
+            else if (c != '\r' && line_len < (int)sizeof(line) - 1)  // avoid buffer overflow
+            {
+                line[line_len] = c;
+                line_len = line_len + 1 ;  // add character to line buffer
+            }
+        }
+
         Sleep(5);
     }
 
     Send_Packet(port, CMD_STOP, 0, 0);                  // stop the robot before closing
     printf("Quit.\n");
 
+    if(csv != NULL)
+    {
+        fclose(csv);  // close the CSV file
+        printf("\n Saved %s", filename);
+    }
 
 
 

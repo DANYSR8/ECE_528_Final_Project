@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "inc/Clock.h"
 #include "inc/CortexM.h"
@@ -62,6 +63,7 @@ volatile uint32_t Elapsed_ms = 0;
 // =============== Additional Handler Functions =======================================================
 
 
+/*
 void TX_Msg_Test(void)
 {
 
@@ -75,7 +77,7 @@ void TX_Msg_Test(void)
     Clock_Delay1ms(1);
 
 }
-
+*/
 
 /**
  * @brief Bumper switch interrupt handler function.
@@ -143,7 +145,22 @@ void SysTick_Handler(void)
  */
 void Handle_Collision()
 {
+    Motor_Backward(PWM_NOMINAL, PWM_NOMINAL);
+    Clock_Delay1ms(1000);
+    Motor_Stop();
     collision_detected = 0;
+
+    if (Bumper_Read() == 0)                     // all bumpers released
+    {
+        collision_detected = 0;
+        printf("Collision cleared \n");
+    }
+    else                                        // still touching something
+    {
+        printf("Bumper still pressed, send STOP again \n");
+    }
+
+
 }
 
 
@@ -152,6 +169,7 @@ void Handle_Collision()
 /*
  *  Function aims to check motor are functioning, can potentially modify as a BIT check
  */
+/*
 void MotorCheck(void){
 
 
@@ -184,9 +202,11 @@ void MotorCheck(void){
 
 
 }
+*/
 
 
 
+/*
 void Process_HC05_UART_Data(char HC05_UART_Buffer[])
 {
 
@@ -217,7 +237,7 @@ void Process_HC05_UART_Data(char HC05_UART_Buffer[])
         }
 
 }
-
+*/
 
 
 
@@ -276,6 +296,37 @@ void Motor_Set(int8_t left_percent, int8_t right_precent) // Drives both motors 
 }
 
 
+// Telemetry Packet with  Telemnetry ID($T), TimeElapsed(ms), Link Staus(1/0), Bump Status (1/0), Number of RX Packets Good , Number of RX Packets Bad
+// Used to help with this :
+// https://www.geeksforgeeks.org/c/snprintf-c-library/
+// https://gist.github.com/lesovsky/d32a984f97cfcb991c54b27b5d6d3e0d
+
+void Send_Telementry(uint8_t LinkLost_Status)
+{
+
+    char telementry_packet[64] ;
+
+    // Contructing Packert with System Data
+    int unchecked_packet_len = snprintf(telementry_packet, sizeof(telementry_packet), "$T,%lu,%u,%u,%lu,%lu", (unsigned long)Elapsed_ms, LinkLost_Status, collision_detected ,(unsigned long)pkt_stats.ok ,(unsigned long)pkt_stats.bad_chk);
+
+
+    // Add a checksum to Telementry Packert
+    uint8_t checksum = 0;
+    for (int i = 1; i < unchecked_packet_len; i++)
+    {
+        checksum = checksum ^ telementry_packet[i];
+    }
+
+
+    // Adding checksum to  the end of telemnery packet
+    snprintf(telementry_packet + unchecked_packet_len, sizeof(telementry_packet) - unchecked_packet_len, "*%02X\r\n", checksum);
+    //printf("Sending Telementry \n");
+    HC05_UART_OutString(telementry_packet);
+}
+
+
+
+
 
 
 // ========================================================================================================
@@ -319,6 +370,7 @@ void main(void)
 
     char HC05_UART_Buffer[HC05_UART_BUFFER_SIZE] = {0};
     uint32_t Last_RX_ms = 0;
+    uint32_t Last_TX_ms = 0;
     uint8_t Link_Lost = 0;
 
     Command_t LaptopCMD;
@@ -350,9 +402,10 @@ void main(void)
         else if (LaptopCMD.cmd == CMD_STOP)
         {
             Motor_Stop();
-            if (collision_detected == 1 && Bumper_Read() == 0)   // clear bump only if no switch pressed
+            if (collision_detected == 1)   // clear bump only if no switch pressed
             {
                 Handle_Collision();
+                Last_RX_ms = Elapsed_ms;
                 printf("Collision cleared \n");
             }
         }
@@ -373,6 +426,7 @@ void main(void)
         else if (HC05_UART_Buffer[3] == '0')
         {
             Handle_Collision();
+            Last_RX_ms = Elapsed_ms;
             printf("Collision cleared \n");
         }
     }
@@ -385,6 +439,14 @@ void main(void)
         Motor_Stop();
         printf("LINK LOST \n");
         Link_Lost = 1;
+    }
+
+
+    // -- Telemetry every 200 ms --
+    if (Elapsed_ms - Last_TX_ms >= 200)
+    {
+        Last_TX_ms = Elapsed_ms;
+        Send_Telementry(Link_Lost);
     }
 
 
