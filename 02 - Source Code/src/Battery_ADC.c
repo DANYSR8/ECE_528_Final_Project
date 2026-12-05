@@ -1,20 +1,4 @@
 /*
- * Refrence Resources
- * https://www.youtube.com/watch?v=Z7Ne_P2q4gE
- *
- *
- * This file uses a voltage divider with R1 and R2 values being 330k and 100k with the middle
- * node connected to Pin 6.0
- *
- * Pin Diagram
- * VSW --[ 33 k ]----- node --- P6.0 (J1.2)
- *                  |
- *                [ 10 k ]
- *                  |
- * GND -------------
- *
- *
- *
  * Design choices:
  *
  *  - Pin P6.0 / A15: a free analog pin on the RSLK not being used

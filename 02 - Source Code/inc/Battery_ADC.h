@@ -1,8 +1,22 @@
 /*
  * Battery_ADC.h
  *
- *  Created on: Nov 20, 2026
- *      Author: danie
+ * Reference Resources
+ * https://www.youtube.com/watch?v=Z7Ne_P2q4gE
+ *
+ *
+ * This file uses a voltage divider with R1 and R2 values being 330k and 100k with the middle
+ * node connected to Pin 6.0
+ *
+ * Pin Diagram
+ * VSW --[ 33 k ]----- node --- P6.0 (J1.2)
+ *                  |
+ *                [ 10 k ]
+ *                  |
+ * GND -------------
+ *
+ *
+ *
  */
 
 #ifndef INC_BATTERY_ADC_H_

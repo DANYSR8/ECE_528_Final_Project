@@ -1,8 +1,18 @@
 /*
  * Packet.c
  *
- *  Created on: Nov 20, 2026
- *      Author: danie
+ * This file handles the Control Packet being recived from the laptop and ensures
+ * they are decoded as apporiate. It still contains a differnt format that closly follows
+ * Lab 4 , that was use when implmenting and troubleshooting the HC-05 Bluetooth module. But
+ * it mainly need for the new packet format that we are using so that we can control the rover
+ * from a Laptop.
+ *
+ * The file also contains a Checksum Function that is used to verfiy that ht complet packet is valid
+ * a simple CRC check
+ *
+ * Laptop Packet Format:
+ * 0XA5 Header, Sequence Number of Message Sent, Command Type (drive, stop, heartbeat), Motor 1 PWM ,Motor 2 PWM, CRC Check
+ *
  */
 
 #include <stdio.h>

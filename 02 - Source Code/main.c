@@ -17,13 +17,14 @@
 #include "inc/SysTick_Interrupt.h"
 #include "inc/Packet.h"
 #include "inc/Battery_ADC.h"
+#include "inc/Encoder.h"
 
 
 
 
 // ============ DEFINE CONSTANTS =====================================================================
 
-
+#define READING_SPEED_PERIOD_MS 20
 
 // ====================================================================================================
 /*
@@ -40,13 +41,22 @@
 volatile uint8_t collision_detected = 0;
 
 
-
 // Initialize a global variable for SysTick to keep track of elapsed time in milliseconds resets every 500ms
 volatile uint32_t SysTick_ms_elapsed = 0;
 
 // Initlaize global varible to keep track how many milliseconds have gone by since the loop has started
 // Increments with SysTick Handaler the Excutes every ms
 volatile uint32_t Elapsed_ms = 0;
+
+
+// Inizltizing Variables to be used calculate speed from Encoder readings
+static uint32_t Last_Speed_Reading_Time_ms = 0;
+static int32_t LeftEncoder_LastPostion = 0;
+static int32_t RightEncoder_LastPostion = 0;
+
+static int32_t LeftMotor_CurrentSpeedValue = 0;
+static int32_t RightMotor_CurrentSpeedValue = 0;
+
 
 // ====================================================================================================
 /*
@@ -297,18 +307,28 @@ void Motor_Set(int8_t left_percent, int8_t right_precent) // Drives both motors 
 }
 
 
-// Telemetry Packet with  Telemnetry ID($T), TimeElapsed(ms), Link Staus(1/0), Bump Status (1/0), Number of RX Packets Good , Number of RX Packets Bad
+// Telemetry Packet with  Telemnetry ID($T), TimeElapsed(ms), Link Staus(1/0), Bump Status (1/0), Number of RX Packets Good , Number of RX Packets Bad,Battery Level
 // Used to help with this :
 // https://www.geeksforgeeks.org/c/snprintf-c-library/
 // https://gist.github.com/lesovsky/d32a984f97cfcb991c54b27b5d6d3e0d
 
-void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV)
+void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV, int32_t LeftMotor_CurrentSpeed, int32_t RightMotor_CurrentSpeed)
 {
 
-    char telementry_packet[64] ;
+    char telementry_packet[96] ;
 
     // Contructing Packert with System Data
-    int unchecked_packet_len = snprintf(telementry_packet, sizeof(telementry_packet), "$T,%lu,%u,%u,%lu,%lu,%u", (unsigned long)Elapsed_ms, LinkLost_Status, collision_detected ,(unsigned long)pkt_stats.ok ,(unsigned long)pkt_stats.bad_chk,BatteryVoltage_mV);
+    int unchecked_packet_len = snprintf(telementry_packet, sizeof(telementry_packet),
+                                        "$T,%lu,%u,%u,%lu,%lu,%u,%ld,%ld",
+                                        (unsigned long)Elapsed_ms,
+                                        LinkLost_Status,
+                                        collision_detected ,
+                                        (unsigned long)pkt_stats.ok ,
+                                        (unsigned long)pkt_stats.bad_chk,
+                                        BatteryVoltage_mV,
+                                        (long)LeftMotor_CurrentSpeed,
+                                        (long)RightMotor_CurrentSpeed
+                                        );
 
 
     // Add a checksum to Telementry Packert
@@ -368,12 +388,13 @@ void main(void)
 
     HC05_UART_Init();                                   // Enables HC05 UART Bluetooth Comms
     Battery_ADC_Init();                                 // ADC14 on P6.0 (A15) for battery voltage
+    Encoder_Init();                                     // Enables Encoder/TimerA3 to messure wheel movement
 
     char HC05_UART_Buffer[HC05_UART_BUFFER_SIZE] = {0};
     uint32_t Last_RX_ms = 0;
     uint32_t Last_TX_ms = 0;
     uint8_t Link_Lost = 0;
-    uint32_t Last_BAT_ms = 0;                           // -- last time the battery was printed
+
 
     Command_t LaptopCMD;
 
@@ -444,13 +465,39 @@ void main(void)
     }
 
 
+
+    // -- Motor Speed Calculation --
+    // Calculate by taking (current - pervious encoder postion) / differnce in time
+
+    uint32_t dt = Elapsed_ms - Last_Speed_Reading_Time_ms;
+
+    if(dt >= READING_SPEED_PERIOD_MS)
+    {
+
+        int32_t LeftEncoder_CurrentPosition ;
+        int32_t RightEncoder_CurrentPosition ;
+
+       Encoder_Read(&LeftEncoder_CurrentPosition, &RightEncoder_CurrentPosition);
+
+       LeftMotor_CurrentSpeedValue = ((LeftEncoder_CurrentPosition - LeftEncoder_LastPostion) * ENC_MICROMETER_PER_TICK)/ (int32_t)dt ;
+       RightMotor_CurrentSpeedValue =  ((RightEncoder_CurrentPosition - RightEncoder_LastPostion) * ENC_MICROMETER_PER_TICK)/ (int32_t)dt ;
+
+       LeftEncoder_LastPostion = LeftEncoder_CurrentPosition;
+       RightEncoder_LastPostion = RightEncoder_CurrentPosition;
+       Last_Speed_Reading_Time_ms = Elapsed_ms;
+
+    }
+
+
+
+
+
     // -- Telemetry every 200 ms --
     if (Elapsed_ms - Last_TX_ms >= 200)
     {
         Last_TX_ms = Elapsed_ms;
-        Send_Telementry(Link_Lost,Battery_Read_mV());
+        Send_Telementry(Link_Lost,Battery_Read_mV(),LeftMotor_CurrentSpeedValue,RightMotor_CurrentSpeedValue);
     }
-
 
 
 
