@@ -25,6 +25,8 @@ main.obj: C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/machine
 main.obj: C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/stdio.h
 main.obj: C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/stdarg.h
 main.obj: C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/stdlib.h
+main.obj: C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/string.h
+main.obj: C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/xlocale/_string.h
 main.obj: ../inc/Clock.h
 main.obj: ../inc/CortexM.h
 main.obj: ../inc/GPIO.h
@@ -34,13 +36,12 @@ main.obj: C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/file.h
 main.obj: ../inc/Motor.h
 main.obj: ../inc/Timer_A0_PWM.h
 main.obj: ../inc/HC05_UART.h
-main.obj: C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/string.h
-main.obj: C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/xlocale/_string.h
 main.obj: ../inc/Clock.h
 main.obj: ../inc/Timer_A1_Interrupt.h
 main.obj: ../inc/Bumper_Switches.h
 main.obj: ../inc/SysTick_Interrupt.h
 main.obj: ../inc/Packet.h
+main.obj: ../inc/Battery_ADC.h
 
 ../main.c:
 
@@ -92,6 +93,10 @@ C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/stdarg.h:
 
 C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/stdlib.h:
 
+C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/string.h:
+
+C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/xlocale/_string.h:
+
 ../inc/Clock.h:
 
 ../inc/CortexM.h:
@@ -110,10 +115,6 @@ C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/file.h:
 
 ../inc/HC05_UART.h:
 
-C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/string.h:
-
-C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/xlocale/_string.h:
-
 ../inc/Clock.h:
 
 ../inc/Timer_A1_Interrupt.h:
@@ -123,4 +124,6 @@ C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/xlocale/_string.h
 ../inc/SysTick_Interrupt.h:
 
 ../inc/Packet.h:
+
+../inc/Battery_ADC.h:
 

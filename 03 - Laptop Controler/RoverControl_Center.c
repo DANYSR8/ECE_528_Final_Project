@@ -12,6 +12,8 @@ Used the following tutorial to help create this code:
 #include <stdint.h>      // uint8_t, int8_t
 #include <conio.h>       // Console Functions (kbhit, getch)
 #include <time.h>        // time functions 
+#include <string.h>      // strrchr
+#include <stdlib.h>      // strtol
 
 #define PKT_SYNC       0xA5 
 #define CMD_DRIVE      0x01
@@ -53,8 +55,9 @@ void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
 {
 
 
-    unsigned int ms,rx_good, rx_bad;
+    unsigned long ms,rx_good, rx_bad;
     int link, bump;
+    unsigned int vbat_mv ; 
 
     if(!Telem_Valid(line))  // check if the telemetry line is valid
     {
@@ -62,18 +65,16 @@ void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
     }
 
 
-    if (sscanf(line, "$T,%lu,%d,%d,%lu,%lu", &ms, &link, &bump, &rx_good, &rx_bad) == 5)  // parse the telemetry line
+    if (sscanf(line, "$T,%lu,%d,%d,%lu,%lu,%u", &ms, &link, &bump, &rx_good, &rx_bad, &vbat_mv) == 6)  // parse the telemetry line <--- format from Rover
     {
-        printf("\rRobot %7lu ms | link %s | bump %s | rxOK %lu | rxErr %lu  ",
-        ms, link ? "LOST" : "ok  ", bump ? "YES" : "no ", rx_good, rx_bad);
-
+        printf("\rRobot %7lu ms | Link %-9s | Bumper %-11s | Battery %5.2f V | rxOK %lu | rxErr %lu  ", ms, link ? "LOST" : "Connected", bump ? "PRESSED" : "NOT PRESSED", vbat_mv / 1000.0, rx_good, rx_bad);
+        fflush(stdout); 
 
     }
 
-
     if (csv != NULL)
     {
-        fprintf(csv, "%llu,%lu,%d,%d,%lu,%lu\n", laptop_time, ms, link, bump, rx_good, rx_bad);
+        fprintf(csv, "%llu,%lu,%d,%d,%u,%lu,%lu\n", laptop_time, ms, link, bump,vbat_mv, rx_good, rx_bad);
     }
 
 }
@@ -116,8 +117,8 @@ int Send_Packet(HANDLE port, uint8_t cmd, int8_t arg1, int8_t arg2)
         return 0;
     }
 
-    printf("Sent: %02X %02X %02X %02X %02X %02X\n",
-           packet[0], packet[1], packet[2], packet[3], packet[4], packet[5]);
+    //printf("Sent: %02X %02X %02X %02X %02X %02X\n",
+    //       packet[0], packet[1], packet[2], packet[3], packet[4], packet[5]);
     return 1;
 }
 
@@ -201,7 +202,7 @@ int main(int argc, char *argv[])
 
     if (csv != NULL) // Inital header row for CSV file
     {
-        fprintf(csv, ",ms,link_lost,bump,rxOK,rxErr\n");  
+        fprintf(csv, "LaptopTime,ms,Link_lost,Bumper,Vbat_mv,rxOK,rxErr\n");  
         printf("Logging to %s\n", filename);
     }
 

@@ -16,6 +16,7 @@
 #include "inc/Bumper_Switches.h"
 #include "inc/SysTick_Interrupt.h"
 #include "inc/Packet.h"
+#include "inc/Battery_ADC.h"
 
 
 
@@ -301,13 +302,13 @@ void Motor_Set(int8_t left_percent, int8_t right_precent) // Drives both motors 
 // https://www.geeksforgeeks.org/c/snprintf-c-library/
 // https://gist.github.com/lesovsky/d32a984f97cfcb991c54b27b5d6d3e0d
 
-void Send_Telementry(uint8_t LinkLost_Status)
+void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV)
 {
 
     char telementry_packet[64] ;
 
     // Contructing Packert with System Data
-    int unchecked_packet_len = snprintf(telementry_packet, sizeof(telementry_packet), "$T,%lu,%u,%u,%lu,%lu", (unsigned long)Elapsed_ms, LinkLost_Status, collision_detected ,(unsigned long)pkt_stats.ok ,(unsigned long)pkt_stats.bad_chk);
+    int unchecked_packet_len = snprintf(telementry_packet, sizeof(telementry_packet), "$T,%lu,%u,%u,%lu,%lu,%u", (unsigned long)Elapsed_ms, LinkLost_Status, collision_detected ,(unsigned long)pkt_stats.ok ,(unsigned long)pkt_stats.bad_chk,BatteryVoltage_mV);
 
 
     // Add a checksum to Telementry Packert
@@ -366,12 +367,13 @@ void main(void)
     EnableInterrupts();                                 // ReEnables Interrupts
 
     HC05_UART_Init();                                   // Enables HC05 UART Bluetooth Comms
-
+    Battery_ADC_Init();                                 // ADC14 on P6.0 (A15) for battery voltage
 
     char HC05_UART_Buffer[HC05_UART_BUFFER_SIZE] = {0};
     uint32_t Last_RX_ms = 0;
     uint32_t Last_TX_ms = 0;
     uint8_t Link_Lost = 0;
+    uint32_t Last_BAT_ms = 0;                           // -- last time the battery was printed
 
     Command_t LaptopCMD;
 
@@ -446,8 +448,10 @@ void main(void)
     if (Elapsed_ms - Last_TX_ms >= 200)
     {
         Last_TX_ms = Elapsed_ms;
-        Send_Telementry(Link_Lost);
+        Send_Telementry(Link_Lost,Battery_Read_mV());
     }
+
+
 
 
 
