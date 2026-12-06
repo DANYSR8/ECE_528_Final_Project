@@ -19,6 +19,7 @@
 #include "inc/Battery_ADC.h"
 #include "inc/Encoder.h"
 #include "inc/Control.h"
+#include "inc/BIT.h"
 
 
 
@@ -50,13 +51,17 @@ volatile uint32_t SysTick_ms_elapsed = 0;
 volatile uint32_t Elapsed_ms = 0;
 
 
-// Inizltizing Variables to be used calculate speed from Encoder readings
+// Inizltizing Global Variables to be used calculate speed from Encoder readings
 static uint32_t Last_Speed_Reading_Time_ms = 0;
 static int32_t LeftEncoder_LastPostion = 0;
 static int32_t RightEncoder_LastPostion = 0;
 
 static int32_t LeftMotor_CurrentSpeedValue = 0;
 static int32_t RightMotor_CurrentSpeedValue = 0;
+
+// Initzlaion of Global Variables for Motor Stalling, the last command given for the motors (percent values)
+static int8_t Left_Motor_Last_CMD = 0 ;
+static int8_t Right_Motor_Last_CMD = 0;
 
 
 // ====================================================================================================
@@ -254,6 +259,8 @@ void Process_HC05_UART_Data(char HC05_UART_Buffer[])
 
 void Motor_Set(int8_t left_percent, int8_t right_precent) // Drives both motors from a percent value (-100 to 100). Negative = reverse.
 {
+
+
     // Keeping values in range just in case accidental overshoot
     if (left_percent  >  100)
     {
@@ -274,6 +281,10 @@ void Motor_Set(int8_t left_percent, int8_t right_precent) // Drives both motors 
     if (right_precent < -100){
         right_precent = -100;
     }
+
+    // Saving Last Known Motor Commands
+    Left_Motor_Last_CMD = left_percent;
+    Right_Motor_Last_CMD = right_precent;
 
 
     // Percent to PWM: 100% = 14000 (period is 15000)
@@ -320,20 +331,30 @@ void Motor_Set(int8_t left_percent, int8_t right_precent) // Drives both motors 
                           Y Postion in mm ,
                           Heading in degrees,
                           RTS State,
+                          BIT Status Word,
                           Checksum
 */
 // Used to help with this :
 // https://www.geeksforgeeks.org/c/snprintf-c-library/
 // https://gist.github.com/lesovsky/d32a984f97cfcb991c54b27b5d6d3e0d
 
-void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV, int32_t LeftMotor_CurrentSpeed, int32_t RightMotor_CurrentSpeed,long X_position,long Y_position, long Theta_Heading, uint8_t Rover_RTS_State)
+void Send_Telementry(uint8_t LinkLost_Status,
+                     uint16_t BatteryVoltage_mV,
+                     int32_t LeftMotor_CurrentSpeed,
+                     int32_t RightMotor_CurrentSpeed,
+                     long X_position,
+                     long Y_position,
+                     long Theta_Heading,
+                     uint8_t Rover_RTS_State,
+                     uint8_t BIT_Status_Word
+                     )
 {
 
     char telementry_packet[128] ;
 
     // Contructing Packert with System Data
     int unchecked_packet_len = snprintf(telementry_packet, sizeof(telementry_packet),
-                                        "$T,%lu,%u,%u,%lu,%lu,%u,%ld,%ld,%ld,%ld,%ld,%u",
+                                        "$T,%lu,%u,%u,%lu,%lu,%u,%ld,%ld,%ld,%ld,%ld,%u,%u",
                                         (unsigned long)Elapsed_ms,
                                         LinkLost_Status,
                                         collision_detected ,
@@ -345,7 +366,8 @@ void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV, int32_
                                         X_position,
                                         Y_position,
                                         Theta_Heading,
-                                        Rover_RTS_State
+                                        Rover_RTS_State,
+                                        BIT_Status_Word
                                         );
 
 
@@ -448,7 +470,7 @@ void main(void)
         else if (LaptopCMD.cmd == CMD_STOP)
         {
             RTS_Cancel();
-            Motor_Stop();
+            Motor_Set(0,0);
             if (collision_detected == 1)   // clear bump only if no switch pressed
             {
                 Handle_Collision();
@@ -508,10 +530,14 @@ void main(void)
     // -- Link lost (once per loss) --
     if (Link_Lost == 0 && (Elapsed_ms - Last_RX_ms) > 300)
     {
-        Motor_Stop();
+        Motor_Set(0, 0);
         printf("LINK LOST \n");
         Link_Lost = 1;
-        RTS_Cancel();
+
+        if (collision_detected == 0)
+        {
+            RTS_Start();
+        }
     }
 
 
@@ -531,6 +557,10 @@ void main(void)
 
        LeftMotor_CurrentSpeedValue = ((LeftEncoder_CurrentPosition - LeftEncoder_LastPostion) * ENC_MICROMETER_PER_TICK)/ (int32_t)dt ;
        RightMotor_CurrentSpeedValue =  ((RightEncoder_CurrentPosition - RightEncoder_LastPostion) * ENC_MICROMETER_PER_TICK)/ (int32_t)dt ;
+
+
+       // Motor Stalled BIT Updates
+       BIT_Update_Stall(Left_Motor_Last_CMD, Right_Motor_Last_CMD, LeftMotor_CurrentSpeedValue, RightMotor_CurrentSpeedValue, dt, collision_detected );
 
 
        // -- Odemtry Reporting --
@@ -574,14 +604,24 @@ void main(void)
     if (Elapsed_ms - Last_TX_ms >= 200)
     {
         Last_TX_ms = Elapsed_ms;
+
+
+        // Battery BIT & BIT Status Word Construction
+
+        uint16_t BatteryVoltage_mV = Battery_Read_mV();
+        BIT_Update_Battery(BatteryVoltage_mV, LeftMotor_CurrentSpeedValue, RightMotor_CurrentSpeedValue);
+
+        uint8_t BIT_Status_WORD = BIT_Get_Faults(Link_Lost, collision_detected);
+
         Send_Telementry(Link_Lost,
-                        Battery_Read_mV(),
+                        BatteryVoltage_mV,
                         LeftMotor_CurrentSpeedValue,
                         RightMotor_CurrentSpeedValue,
                         (long)Odom_X_mm(),
                         (long)Odom_Y_mm(),
                         (long)(Odom_Heading_rad()*57.2958f),
-                        RTS_GetState()
+                        RTS_GetState(),
+                        BIT_Status_WORD
                         );
     }
 

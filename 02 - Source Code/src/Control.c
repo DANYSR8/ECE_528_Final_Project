@@ -199,7 +199,7 @@ void RTS_Step(int8_t *LeftMotor_Percent, int8_t *RightMotor_Percent)
 
         else
         {
-            if(Distance_To_Start < 300.0f)
+            if(Distance_To_Start < 50.0f)
             {
                 *LeftMotor_Percent = 20 ;
                 *RightMotor_Percent = 20 ;

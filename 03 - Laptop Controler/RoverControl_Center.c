@@ -28,7 +28,7 @@ static uint8_t seq = 0;  // sequence number, goes up by 1 every packet, to be us
 
 // -- Telemetry Valid ---------------------------------------------
 
-// A valid telemetry follows Telemnetry ID($T), TimeElapsed(ms), Link Staus(1/0), Bump Status (1/0), Battery Voltage (mV), Left Motor Speed, Right Motor Speed, Number of RX Packets Good , Number of RX Packets Bad
+// A valid telemetry follows Telemnetry ID($T), TimeElapsed(ms), Link Staus(1/0), Bump Status (1/0), Battery Voltage (mV), Left Motor Speed, Right Motor Speed,X Position, Y Position, Theta Heading, RTS State, BIT Stauts WORD, Number of RX Packets Good , Number of RX Packets Bad
 //  Shorthand: $T, (ms), (1/0), (1/0), (100), (battery level V), (left motor speed),(right motor speed) , (0), *Checksum
 int Telem_Valid(const char *line) 
 {
@@ -63,6 +63,7 @@ void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
     long left_MotorSpeed, right_MotorSpeed;
     long X_pos, Y_pos, Theta_Heading;
     unsigned int Rover_RTS_State; 
+    unsigned int BIT_Status;
 
     if(!Telem_Valid(line))  // check if the telemetry line is valid
     {
@@ -70,7 +71,7 @@ void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
     }
 
 
-    if (sscanf(line, "$T,%lu,%d,%d,%lu,%lu,%u,%ld,%ld,%ld,%ld,%ld,%u", 
+    if (sscanf(line, "$T,%lu,%d,%d,%lu,%lu,%u,%ld,%ld,%ld,%ld,%ld,%u,%u", 
                                                         &ms, 
                                                         &link, 
                                                         &bump, 
@@ -82,14 +83,15 @@ void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
                                                         &X_pos,
                                                         &Y_pos,
                                                         &Theta_Heading,
-                                                        &Rover_RTS_State
-                                                    ) == 12)  // parse the telemetry line <--- format from Rover
+                                                        &Rover_RTS_State,
+                                                        &BIT_Status
+                                                    ) == 13)  // parse the telemetry line <--- format from Rover
 
 
 
     {
         // Print the telemetry to the console for real-time monitoring 
-        printf("\rRobot %7lu ms | Link %-9s | Bumper %-11s | Battery %5.2f V | Left Motor %ld | Right Motor %ld | X Pos %5ld | Y Pos %5ld | Theta %5ld | RTS State %u | rxOK %lu | rxErr %lu  ", 
+        printf("\rRobot %7lu ms | Link %-9s | Bumper %-11s | Battery %5.2f V | Left Motor %ld | Right Motor %ld | X Pos %5ld | Y Pos %5ld | Theta %5ld | RTS State %u | BIT Status %u | rxOK %lu | rxErr %lu  ", 
             ms,
             link ? "LOST" : "Connected",
             bump ? "PRESSED" : "NOT PRESSED",
@@ -100,6 +102,7 @@ void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
             Y_pos,
             Theta_Heading,
             Rover_RTS_State,
+            BIT_Status,
             rx_good,
             rx_bad
         );
@@ -108,7 +111,7 @@ void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
 
         if (csv != NULL)
         {
-            fprintf(csv, "%llu,%lu,%d,%d,%u,%ld,%ld,%ld,%ld,%ld,%u,%lu,%lu\n", laptop_time, ms, link, bump,vbat_mv, left_MotorSpeed, right_MotorSpeed, X_pos, Y_pos, Theta_Heading,Rover_RTS_State, rx_good, rx_bad);
+            fprintf(csv, "%llu,%lu,%d,%d,%u,%ld,%ld,%ld,%ld,%ld,%u,%u,%lu,%lu\n", laptop_time, ms, link, bump,vbat_mv, left_MotorSpeed, right_MotorSpeed, X_pos, Y_pos, Theta_Heading,Rover_RTS_State, BIT_Status, rx_good, rx_bad);
         }
 
     }
@@ -240,7 +243,7 @@ int main(int argc, char *argv[])
 
     if (csv != NULL) // Inital header row for CSV file
     {
-        fprintf(csv, "LaptopTime(ms),RoverOnTime(ms),Link_Lost(1 True/0 False),Bumper(1 True/0 False),Vbat (mV),Left_MotorSpeed(mm/s),Right_MotorSpeed(mm/s),X_Pos(mm),Y_Pos(mm),Theta_Heading(deg),RTS_State(0 Off/1 Rotate/2 Drive/3 Arrived),rxOK,rxErr\n");  
+        fprintf(csv, "LaptopTime(ms),RoverOnTime(ms),Link_Lost(1 True/0 False),Bumper(1 True/0 False),Vbat (mV),Left_MotorSpeed(mm/s),Right_MotorSpeed(mm/s),X_Pos(mm),Y_Pos(mm),Theta_Heading(deg),RTS_State(0 Off/1 Rotate/2 Drive/3 Arrived),BIT_Status(16 Bump| 8 Link| 4 RightStall| 2 LeftStall | 1 BatteryLow),rxOK,rxErr\n");  
         printf("Logging to %s\n", filename);
     }
 
