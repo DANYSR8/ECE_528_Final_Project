@@ -319,20 +319,21 @@ void Motor_Set(int8_t left_percent, int8_t right_precent) // Drives both motors 
                           X_position in mm,
                           Y Postion in mm ,
                           Heading in degrees,
+                          RTS State,
                           Checksum
 */
 // Used to help with this :
 // https://www.geeksforgeeks.org/c/snprintf-c-library/
 // https://gist.github.com/lesovsky/d32a984f97cfcb991c54b27b5d6d3e0d
 
-void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV, int32_t LeftMotor_CurrentSpeed, int32_t RightMotor_CurrentSpeed,long X_position,long Y_position, long Theta_Heading)
+void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV, int32_t LeftMotor_CurrentSpeed, int32_t RightMotor_CurrentSpeed,long X_position,long Y_position, long Theta_Heading, uint8_t Rover_RTS_State)
 {
 
     char telementry_packet[128] ;
 
     // Contructing Packert with System Data
     int unchecked_packet_len = snprintf(telementry_packet, sizeof(telementry_packet),
-                                        "$T,%lu,%u,%u,%lu,%lu,%u,%ld,%ld,%ld,%ld,%ld",
+                                        "$T,%lu,%u,%u,%lu,%lu,%u,%ld,%ld,%ld,%ld,%ld,%u",
                                         (unsigned long)Elapsed_ms,
                                         LinkLost_Status,
                                         collision_detected ,
@@ -343,7 +344,8 @@ void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV, int32_
                                         (long)RightMotor_CurrentSpeed,
                                         X_position,
                                         Y_position,
-                                        Theta_Heading
+                                        Theta_Heading,
+                                        Rover_RTS_State
                                         );
 
 
@@ -434,6 +436,7 @@ void main(void)
 
         if (LaptopCMD.cmd == CMD_DRIVE)
         {
+            RTS_Cancel();
             if (collision_detected == 0)
             {
                 Motor_Set(LaptopCMD.arg1, LaptopCMD.arg2);
@@ -444,6 +447,7 @@ void main(void)
 
         else if (LaptopCMD.cmd == CMD_STOP)
         {
+            RTS_Cancel();
             Motor_Stop();
             if (collision_detected == 1)   // clear bump only if no switch pressed
             {
@@ -454,11 +458,28 @@ void main(void)
         }
 
 
+
         else if (LaptopCMD.cmd == CMD_SET_HOME)
         {
             Odom_Reset();
             printf("Homepoint Has Been Set \n");
         }
+
+
+
+
+        else if (LaptopCMD.cmd == CMD_GO_HOME)
+        {
+
+            if (collision_detected == 0)
+            {
+            RTS_Start();
+            printf("Return to Home Started \n");
+            }
+
+        }
+
+
 
         // CMD_HEARTBEAT: nothing else to do, the link timer was already reset
 
@@ -490,6 +511,7 @@ void main(void)
         Motor_Stop();
         printf("LINK LOST \n");
         Link_Lost = 1;
+        RTS_Cancel();
     }
 
 
@@ -515,6 +537,29 @@ void main(void)
        Odom_Update(LeftEncoder_CurrentPosition - LeftEncoder_LastPostion, RightEncoder_CurrentPosition - RightEncoder_LastPostion);
 
 
+       // -- Return to Start (RTS) Entry Condtion --
+
+       if (collision_detected == 1)
+       {
+           RTS_Cancel();
+       }
+
+       else if(RTS_GetState() != RTS_OFF )
+       {
+
+           int8_t RTS_Left_Motor_Percent = 0;
+           int8_t RTS_Right_Motor_Percent = 0;
+
+           RTS_Step(&RTS_Left_Motor_Percent, &RTS_Right_Motor_Percent);
+
+           if (collision_detected == 0)          // bump may have arrived during RTS_Step
+           {
+               Motor_Set(RTS_Left_Motor_Percent, RTS_Right_Motor_Percent);
+           }
+
+
+       }
+
        LeftEncoder_LastPostion = LeftEncoder_CurrentPosition;
        RightEncoder_LastPostion = RightEncoder_CurrentPosition;
        Last_Speed_Reading_Time_ms = Elapsed_ms;
@@ -535,7 +580,8 @@ void main(void)
                         RightMotor_CurrentSpeedValue,
                         (long)Odom_X_mm(),
                         (long)Odom_Y_mm(),
-                        (long)(Odom_Heading_rad()*57.2958f)
+                        (long)(Odom_Heading_rad()*57.2958f),
+                        RTS_GetState()
                         );
     }
 
