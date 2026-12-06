@@ -18,6 +18,7 @@
 #include "inc/Packet.h"
 #include "inc/Battery_ADC.h"
 #include "inc/Encoder.h"
+#include "inc/Control.h"
 
 
 
@@ -159,7 +160,6 @@ void Handle_Collision()
     Motor_Backward(PWM_NOMINAL, PWM_NOMINAL);
     Clock_Delay1ms(1000);
     Motor_Stop();
-    collision_detected = 0;
 
     if (Bumper_Read() == 0)                     // all bumpers released
     {
@@ -306,20 +306,33 @@ void Motor_Set(int8_t left_percent, int8_t right_precent) // Drives both motors 
     }
 }
 
-
-// Telemetry Packet with  Telemnetry ID($T), TimeElapsed(ms), Link Staus(1/0), Bump Status (1/0), Number of RX Packets Good , Number of RX Packets Bad,Battery Level
+/*
+   Telemetry Packet with  Telemnetry ID($T),
+                          TimeElapsed(ms),
+                          Link Staus(1/0),
+                          Bump Status (1/0),
+                          Number of RX Packets Good ,
+                          Number of RX Packets Bad,
+                          Battery Level,
+                          Left Motro Speed,
+                          Right Motor Speed,
+                          X_position in mm,
+                          Y Postion in mm ,
+                          Heading in degrees,
+                          Checksum
+*/
 // Used to help with this :
 // https://www.geeksforgeeks.org/c/snprintf-c-library/
 // https://gist.github.com/lesovsky/d32a984f97cfcb991c54b27b5d6d3e0d
 
-void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV, int32_t LeftMotor_CurrentSpeed, int32_t RightMotor_CurrentSpeed)
+void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV, int32_t LeftMotor_CurrentSpeed, int32_t RightMotor_CurrentSpeed,long X_position,long Y_position, long Theta_Heading)
 {
 
-    char telementry_packet[96] ;
+    char telementry_packet[128] ;
 
     // Contructing Packert with System Data
     int unchecked_packet_len = snprintf(telementry_packet, sizeof(telementry_packet),
-                                        "$T,%lu,%u,%u,%lu,%lu,%u,%ld,%ld",
+                                        "$T,%lu,%u,%u,%lu,%lu,%u,%ld,%ld,%ld,%ld,%ld",
                                         (unsigned long)Elapsed_ms,
                                         LinkLost_Status,
                                         collision_detected ,
@@ -327,7 +340,10 @@ void Send_Telementry(uint8_t LinkLost_Status, uint16_t BatteryVoltage_mV, int32_
                                         (unsigned long)pkt_stats.bad_chk,
                                         BatteryVoltage_mV,
                                         (long)LeftMotor_CurrentSpeed,
-                                        (long)RightMotor_CurrentSpeed
+                                        (long)RightMotor_CurrentSpeed,
+                                        X_position,
+                                        Y_position,
+                                        Theta_Heading
                                         );
 
 
@@ -388,7 +404,8 @@ void main(void)
 
     HC05_UART_Init();                                   // Enables HC05 UART Bluetooth Comms
     Battery_ADC_Init();                                 // ADC14 on P6.0 (A15) for battery voltage
-    Encoder_Init();                                     // Enables Encoder/TimerA3 to messure wheel movement
+    Encoder_Init();                                     // Enables Encoder/TimerA3 to measure wheel movement
+    Odom_Reset();                                       // Initialize the Odomentry Readings to zero
 
     char HC05_UART_Buffer[HC05_UART_BUFFER_SIZE] = {0};
     uint32_t Last_RX_ms = 0;
@@ -422,6 +439,9 @@ void main(void)
                 Motor_Set(LaptopCMD.arg1, LaptopCMD.arg2);
             }
         }
+
+
+
         else if (LaptopCMD.cmd == CMD_STOP)
         {
             Motor_Stop();
@@ -429,9 +449,17 @@ void main(void)
             {
                 Handle_Collision();
                 Last_RX_ms = Elapsed_ms;
-                printf("Collision cleared \n");
+
             }
         }
+
+
+        else if (LaptopCMD.cmd == CMD_SET_HOME)
+        {
+            Odom_Reset();
+            printf("Homepoint Has Been Set \n");
+        }
+
         // CMD_HEARTBEAT: nothing else to do, the link timer was already reset
 
 
@@ -450,7 +478,7 @@ void main(void)
         {
             Handle_Collision();
             Last_RX_ms = Elapsed_ms;
-            printf("Collision cleared \n");
+
         }
     }
 
@@ -467,7 +495,7 @@ void main(void)
 
 
     // -- Motor Speed Calculation --
-    // Calculate by taking (current - pervious encoder postion) / differnce in time
+    // Calculate by taking (current - previous encoder position) / difference in time
 
     uint32_t dt = Elapsed_ms - Last_Speed_Reading_Time_ms;
 
@@ -481,6 +509,11 @@ void main(void)
 
        LeftMotor_CurrentSpeedValue = ((LeftEncoder_CurrentPosition - LeftEncoder_LastPostion) * ENC_MICROMETER_PER_TICK)/ (int32_t)dt ;
        RightMotor_CurrentSpeedValue =  ((RightEncoder_CurrentPosition - RightEncoder_LastPostion) * ENC_MICROMETER_PER_TICK)/ (int32_t)dt ;
+
+
+       // -- Odemtry Reporting --
+       Odom_Update(LeftEncoder_CurrentPosition - LeftEncoder_LastPostion, RightEncoder_CurrentPosition - RightEncoder_LastPostion);
+
 
        LeftEncoder_LastPostion = LeftEncoder_CurrentPosition;
        RightEncoder_LastPostion = RightEncoder_CurrentPosition;
@@ -496,7 +529,14 @@ void main(void)
     if (Elapsed_ms - Last_TX_ms >= 200)
     {
         Last_TX_ms = Elapsed_ms;
-        Send_Telementry(Link_Lost,Battery_Read_mV(),LeftMotor_CurrentSpeedValue,RightMotor_CurrentSpeedValue);
+        Send_Telementry(Link_Lost,
+                        Battery_Read_mV(),
+                        LeftMotor_CurrentSpeedValue,
+                        RightMotor_CurrentSpeedValue,
+                        (long)Odom_X_mm(),
+                        (long)Odom_Y_mm(),
+                        (long)(Odom_Heading_rad()*57.2958f)
+                        );
     }
 
 

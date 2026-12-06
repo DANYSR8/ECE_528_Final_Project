@@ -19,6 +19,7 @@ Used the following tutorial to help create this code:
 #define CMD_DRIVE      0x01
 #define CMD_STOP       0x02
 #define CMD_HEARTBEAT  0x03
+#define CMD_SET_HOME   0x04
 
 static uint8_t seq = 0;  // sequence number, goes up by 1 every packet, to be used by the rover to detect lost packets 
 
@@ -59,6 +60,7 @@ void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
     int link, bump;
     unsigned int vbat_mv ; 
     long left_MotorSpeed, right_MotorSpeed;
+    long X_pos, Y_pos, Theta_Heading;
 
     if(!Telem_Valid(line))  // check if the telemetry line is valid
     {
@@ -66,15 +68,34 @@ void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
     }
 
 
-    if (sscanf(line, "$T,%lu,%d,%d,%lu,%lu,%u,%ld,%ld", &ms, &link, &bump, &rx_good, &rx_bad, &vbat_mv,&left_MotorSpeed , &right_MotorSpeed) == 8)  // parse the telemetry line <--- format from Rover
+    if (sscanf(line, "$T,%lu,%d,%d,%lu,%lu,%u,%ld,%ld,%ld,%ld,%ld", 
+                                                        &ms, 
+                                                        &link, 
+                                                        &bump, 
+                                                        &rx_good, 
+                                                        &rx_bad, 
+                                                        &vbat_mv,
+                                                        &left_MotorSpeed , 
+                                                        &right_MotorSpeed,
+                                                        &X_pos,
+                                                        &Y_pos,
+                                                        &Theta_Heading
+                                                    ) == 11)  // parse the telemetry line <--- format from Rover
+
+
+
     {
-        printf("\rRobot %7lu ms | Link %-9s | Bumper %-11s | Battery %5.2f V | Left Motor %ld | Right Motor %ld | rxOK %lu | rxErr %lu  ", 
+        // Print the telemetry to the console for real-time monitoring 
+        printf("\rRobot %7lu ms | Link %-9s | Bumper %-11s | Battery %5.2f V | Left Motor %ld | Right Motor %ld | X Pos %5ld | Y Pos %5ld | Theta %5ld | rxOK %lu | rxErr %lu  ", 
             ms,
             link ? "LOST" : "Connected",
             bump ? "PRESSED" : "NOT PRESSED",
             vbat_mv / 1000.0,
             left_MotorSpeed,
             right_MotorSpeed,
+            X_pos,
+            Y_pos,
+            Theta_Heading,
             rx_good,
             rx_bad
         );
@@ -85,7 +106,7 @@ void Handle_Telemetry( const char *line, FILE *csv, ULONGLONG laptop_time)
 
     if (csv != NULL)
     {
-        fprintf(csv, "%llu,%lu,%d,%d,%u,%ld,%ld,%lu,%lu\n", laptop_time, ms, link, bump,vbat_mv, left_MotorSpeed, right_MotorSpeed, rx_good, rx_bad);
+        fprintf(csv, "%llu,%lu,%d,%d,%u,%ld,%ld,%ld,%ld,%ld,%lu,%lu\n", laptop_time, ms, link, bump,vbat_mv, left_MotorSpeed, right_MotorSpeed, X_pos, Y_pos, Theta_Heading, rx_good, rx_bad);
     }
 
 }
@@ -213,7 +234,7 @@ int main(int argc, char *argv[])
 
     if (csv != NULL) // Inital header row for CSV file
     {
-        fprintf(csv, "LaptopTime,ms,Link_lost,Bumper,Vbat_mv,Left_MotorSpeed,Right_MotorSpeed,rxOK,rxErr\n");  
+        fprintf(csv, "LaptopTime(ms),RoverOnTime(ms),Link_Lost(1 True/0 False),Bumper(1 True/0 False),Vbat (mV),Left_MotorSpeed(mm/s),Right_MotorSpeed(mm/s),X_Pos(mm),Y_Pos(mm),Theta_Heading(deg),rxOK,rxErr\n");  
         printf("Logging to %s\n", filename);
     }
 
@@ -229,8 +250,9 @@ int main(int argc, char *argv[])
     int8_t    right     = 0;        // current right wheel command (%)
     int       send_stop = 0;        // 1 = send one STOP on the next send
     ULONGLONG last_send = 0;
+    int       send_home = 0;        // 1 = send one SET_HOME on the next send
 
-    printf("W/A/S/D = drive   Space = stop   Q = quit\n");
+    printf("W/A/S/D = drive   Space = stop   Q = quit   H = set home\n");
 
     while (1)
     {
@@ -248,7 +270,8 @@ int main(int argc, char *argv[])
             else if (key == 'd' || key == 'D') { left =  20; right = -20; }   // spin right
             else if (key == ' ')               { left = 0; right = 0; send_stop = 1; }  // stop
             else if (key == 'q' || key == 'Q') { break; }                     // quit
-            else if (key == 'm' || key == 'M') { mute = !mute; }                   // toggle mute
+            else if (key == 'h' || key == 'H') { send_home = 1; }             // set home
+            else if (key == 'm' || key == 'M') { mute = !mute; }              // toggle mute
 
             printf("\nKey '%c'  ->  L %d%%  R %d%%\n", key, left, right);
         }
@@ -267,6 +290,11 @@ int main(int argc, char *argv[])
                 Send_Packet(port, CMD_STOP, 0, 0);
                 send_stop = 0;
             }
+            else if (send_home == 1)                     // H was pressed: one SET_HOME
+            {
+                Send_Packet(port, CMD_SET_HOME, 0, 0);
+                send_home = 0;
+            }
             else if (left != 0 || right != 0)           // moving: keep sending DRIVE
             {
                 Send_Packet(port, CMD_DRIVE, left, right);
@@ -276,6 +304,9 @@ int main(int argc, char *argv[])
                 Send_Packet(port, CMD_HEARTBEAT, 0, 0);
             }
         }
+
+
+
 
 
         // --- Read Telemetry from Rover ----
@@ -309,6 +340,10 @@ int main(int argc, char *argv[])
         fclose(csv);  // close the CSV file
         printf("\n Saved %s", filename);
     }
+
+
+
+
 
 
 

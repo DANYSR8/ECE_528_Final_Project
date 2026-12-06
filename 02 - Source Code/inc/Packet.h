@@ -19,7 +19,8 @@
 //================= Laptop Command Types =========== ============================
 typedef enum { CMD_DRIVE = 0x01,
                 CMD_STOP = 0x02,
-                CMD_HEARTBEAT = 0x03
+                CMD_HEARTBEAT = 0x03,
+                CMD_SET_HOME = 0x04
 
              } Cmd_Type;
 
