@@ -35,9 +35,9 @@
 #define ADC_MAX_VOLTS_mV  3300
 
 
-void     Battery_ADC_Init(void);
-uint16_t Battery_ADC_ReadRaw(void);
-uint16_t Battery_Read_mV(void);
+void     Battery_ADC_Init(void);       // Set up ADC14: P6.0 (A15)
+uint16_t Battery_ADC_ReadRaw(void);    // Run one conversion and return the raw result (0-16383)
+uint16_t Battery_Read_mV(void);        // Average 10 readings and convert to battery voltage in mV (divider ratio applied)
 
 
 

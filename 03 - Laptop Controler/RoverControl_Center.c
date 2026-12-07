@@ -274,7 +274,7 @@ int main(int argc, char *argv[])
         {
             int key = _getch();                         // take it
 
-            if      (key == 'w' || key == 'W') { left =  30; right =  30; }   // forward
+            if      (key == 'w' || key == 'W') { left =  50; right =  50; }   // forward
             else if (key == 's' || key == 'S') { left = -30; right = -30; }   // backward
             else if (key == 'a' || key == 'A') { left = -20; right =  20; }   // spin left
             else if (key == 'd' || key == 'D') { left =  20; right = -20; }   // spin right

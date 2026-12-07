@@ -1,6 +1,20 @@
 /*
  * BIT.c
  *
+ * Built-In Test: builds one fault byte that is sent in every telemetry line.
+ *
+ *  Bit 0  0x01  BIT_BATT_LOW     resting battery below 7.2 V
+ *  Bit 1  0x02  BIT_STALL_L      left motor commanded but no movement for > 500 ms
+ *  Bit 2  0x04  BIT_STALL_R      right motor commanded but no movement for > 500 ms
+ *  Bit 3  0x08  BIT_LINK_LOST    no valid laptop packet for 300 ms (copy of Link_Lost)
+ *  Bit 4  0x10  BIT_BUMP_STATUS  bumper pressed (copy of collision_detected)
+ *
+ * Design choices:
+ *  - Stall check runs every 20 ms with the speed calculation; it is skipped during a bump
+ *    (the bumper ISR stops the motors on purpose).
+ *  - Battery is judged only when both wheels are stopped: under load the pack sags ~2 V,
+ *    which would give false low-battery faults. While moving, the last at-rest verdict is kept.
+ *  - BIT only reports faults; safety actions (stop, RTS) are handled by the main loop.
  */
 
 #include <stdint.h>
@@ -29,7 +43,7 @@ void BIT_Update_Stall(int8_t Left_Motor_Last_CMD, int8_t Right_Motor_Last_CMD, i
 
 
     // Right Motor Check
-    if (Right_Motor_Last_CMD != 0 && RightMotor_Speed == 0 && Bumper_Status == 1 )
+    if (Right_Motor_Last_CMD != 0 && RightMotor_Speed == 0 && Bumper_Status == 0 )
     {
         RightMotor_StalledTime_ms = RightMotor_StalledTime_ms + ElapseTime_ms;
     }

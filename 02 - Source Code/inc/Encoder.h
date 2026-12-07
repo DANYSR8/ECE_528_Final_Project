@@ -30,8 +30,8 @@
 extern volatile int32_t enc_right;
 extern volatile int32_t enc_left;
 
-void Encoder_Init(void);
-void Encoder_Read(int32_t *left, int32_t *right);
+void Encoder_Init(void);                             // Set up P10.4/P10.5 as Timer_A3 captures and P5.0/P5.2 as input
+void Encoder_Read(int32_t *left, int32_t *right);    // Copy both tick counts at the same instant (interrupts briefly disabled)
 
 
 #endif /* INC_ENCODER_H_ */

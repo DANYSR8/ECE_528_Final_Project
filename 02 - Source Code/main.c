@@ -1,3 +1,28 @@
+/*
+ * main.c
+ *
+ * ECE 528 Final Project - Telemetry Rover with Link-Loss Return-to-Start
+ * TI-RSLK MAX (MSP432P401R) controlled from a Windows laptop over an HC-05 Bluetooth link.
+ *
+ * Main loop (non-blocking, timed with SysTick Elapsed_ms):
+ *  - Packets:     Packet_Poll() reads laptop commands (DRIVE, STOP, HEARTBEAT, SET_HOME, GO_HOME).
+ *  - Link watch:  no valid packet for 300 ms -> stop motors and start Return-to-Start.
+ *  - Every 20 ms: read encoders -> wheel speed (mm/s), odometry update, RTS step, BIT stall check.
+ *  - Every 200 ms: battery read + BIT battery check, send one $T telemetry line (13 fields + checksum).
+ *  - Bumper ISR stops the motors instantly; the main loop cancels RTS and handles back-up/clear.
+ *
+ * Modules used:
+ *  HC05_UART / Packet  - Bluetooth UART, ring buffer, packet decode
+ *  Motor / Timer_A0    - PWM motor drive
+ *  Encoder             - wheel ticks (Timer_A3 capture)
+ *  Control             - odometry and Return-to-Start state machine
+ *  Battery_ADC         - battery voltage (ADC14, P6.0)
+ *  BIT                 - built-in test fault word
+ *  Bumper_Switches, SysTick_Interrupt, Clock, EUSCI_A0_UART (printf) - lab drivers
+ */
+
+
+
 #include "msp.h"
 #include <stdint.h>
 #include <math.h>
@@ -178,82 +203,6 @@ void Handle_Collision()
 
 
 }
-
-
-
-
-/*
- *  Function aims to check motor are functioning, can potentially modify as a BIT check
- */
-/*
-void MotorCheck(void){
-
-
-    Motor_Forward(PWM_NOMINAL, PWM_NOMINAL);
-    Clock_Delay1ms(100);
-
-    Motor_Stop();
-    Clock_Delay1ms(1000);
-
-
-    Motor_Backward(PWM_NOMINAL, PWM_NOMINAL);
-    Clock_Delay1ms(100);
-
-    Motor_Stop();
-    Clock_Delay1ms(1000);
-
-
-    Motor_Left(PWM_NOMINAL, PWM_NOMINAL);
-    Clock_Delay1ms(100);
-
-    Motor_Stop();
-    Clock_Delay1ms(1000);
-
-
-    Motor_Right(PWM_NOMINAL, PWM_NOMINAL);
-    Clock_Delay1ms(100);
-
-    Motor_Stop();
-    Clock_Delay1ms(3000);
-
-
-}
-*/
-
-
-
-/*
-void Process_HC05_UART_Data(char HC05_UART_Buffer[])
-{
-
-    if(Check_HC05_UART_Data(HC05_UART_Buffer, "RGB LED GREEN"))
-        {
-            LED2_Output(RGB_LED_GREEN);
-
-        }
-    else if (Check_HC05_UART_Data(HC05_UART_Buffer,"RGB LED OFF"))
-        {
-
-            LED2_Output(RGB_LED_OFF);
-
-        }
-
-
-    else if(Check_HC05_UART_Data(HC05_UART_Buffer,"DANY"))
-        {
-                TX_Msg_Test();
-                printf("Sending TX Msg A \n");
-        }
-
-    else
-        {
-
-        printf("HC05 UART Command Not Found \n");
-
-        }
-
-}
-*/
 
 
 
@@ -627,6 +576,7 @@ void main(void)
 
 
 
+    // ================================ ARCHIVE CODE ======================================
 
     /* OLD CONTROL TEST METHOD USING TERRATERM
      * // -- UART --
@@ -649,6 +599,85 @@ void main(void)
         }
     }
     */
+
+
+
+    /*
+     *  Function aims to check motor are functioning, can potentially modify as a BIT check
+     */
+    /*
+    void MotorCheck(void){
+
+
+        Motor_Forward(PWM_NOMINAL, PWM_NOMINAL);
+        Clock_Delay1ms(100);
+
+        Motor_Stop();
+        Clock_Delay1ms(1000);
+
+
+        Motor_Backward(PWM_NOMINAL, PWM_NOMINAL);
+        Clock_Delay1ms(100);
+
+        Motor_Stop();
+        Clock_Delay1ms(1000);
+
+
+        Motor_Left(PWM_NOMINAL, PWM_NOMINAL);
+        Clock_Delay1ms(100);
+
+        Motor_Stop();
+        Clock_Delay1ms(1000);
+
+
+        Motor_Right(PWM_NOMINAL, PWM_NOMINAL);
+        Clock_Delay1ms(100);
+
+        Motor_Stop();
+        Clock_Delay1ms(3000);
+
+
+    }
+    */
+
+
+
+    /*
+    void Process_HC05_UART_Data(char HC05_UART_Buffer[])
+    {
+
+        if(Check_HC05_UART_Data(HC05_UART_Buffer, "RGB LED GREEN"))
+            {
+                LED2_Output(RGB_LED_GREEN);
+
+            }
+        else if (Check_HC05_UART_Data(HC05_UART_Buffer,"RGB LED OFF"))
+            {
+
+                LED2_Output(RGB_LED_OFF);
+
+            }
+
+
+        else if(Check_HC05_UART_Data(HC05_UART_Buffer,"DANY"))
+            {
+                    TX_Msg_Test();
+                    printf("Sending TX Msg A \n");
+            }
+
+        else
+            {
+
+            printf("HC05 UART Command Not Found \n");
+
+            }
+
+    }
+    */
+
+
+
+
 
     }
 

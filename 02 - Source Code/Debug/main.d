@@ -42,6 +42,9 @@ main.obj: ../inc/Bumper_Switches.h
 main.obj: ../inc/SysTick_Interrupt.h
 main.obj: ../inc/Packet.h
 main.obj: ../inc/Battery_ADC.h
+main.obj: ../inc/Encoder.h
+main.obj: ../inc/Control.h
+main.obj: ../inc/BIT.h
 
 ../main.c:
 
@@ -126,4 +129,10 @@ C:/ti/ccs1260/ccs/tools/compiler/ti-cgt-arm_20.2.7.LTS/include/file.h:
 ../inc/Packet.h:
 
 ../inc/Battery_ADC.h:
+
+../inc/Encoder.h:
+
+../inc/Control.h:
+
+../inc/BIT.h:
 

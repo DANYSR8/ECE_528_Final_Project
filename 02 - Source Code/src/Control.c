@@ -5,11 +5,11 @@
  *
  *
  *Design choices (simplest working setup for counting wheel ticks):
- * - The Odometry readings and calulation are to happnen the same timeling loop as the
+ * - The Odometry readings and calulation are to happen the same time looping as the
  *   motor Speed reporting(20ms).
  * - Theta Heading is  to -pi..+pi, + = counter-clockwise.
  * - Return-to-start is open-loop: rotate until within 10 deg, drive straight
- *   (30%, 20% within 300 mm), re-aim above 20 deg , stop within 100 mm
+ *   (30%, 20% within 300 mm), re-aim above 20 deg , stop within 50mm
  */
 
 
@@ -151,7 +151,7 @@ void RTS_Step(int8_t *LeftMotor_Percent, int8_t *RightMotor_Percent)
     }
 
     // ARRIVED STATE
-    if(Distance_To_Start < 100.0f)
+    if(Distance_To_Start < 50.0f)
     {
        Rover_RTS_State = RTS_ARRIVED ;
        *LeftMotor_Percent = 0 ;
@@ -199,7 +199,7 @@ void RTS_Step(int8_t *LeftMotor_Percent, int8_t *RightMotor_Percent)
 
         else
         {
-            if(Distance_To_Start < 50.0f)
+            if(Distance_To_Start < 300.0f)
             {
                 *LeftMotor_Percent = 20 ;
                 *RightMotor_Percent = 20 ;
