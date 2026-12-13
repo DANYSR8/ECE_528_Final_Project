@@ -26,7 +26,7 @@ rts  = d(:,11);
 BIT_Status = d(:,12);
 
 % 1) Odometry path (home = 0,0 after SET_HOME)
-figure;
+figure('Name','Odometry path');
 plot(x, y); hold on;
 plot(0, 0, 'go');
 plot(x(end), y(end), 'rx');
@@ -36,13 +36,13 @@ title('Odometry path');
 legend('path', 'home', 'end');
 
 % 2) Heading
-figure;
+figure('Name','Heading');
 plot(t, hdg); grid on;
 xlabel('time (s)'); ylabel('heading (deg)');
 title('Heading');
 
 % 3) RTS state, link and bump
-figure;
+figure('Name','RTS');
 subplot(3,1,1)
 stairs(t, rts);
 grid on;
@@ -65,7 +65,7 @@ title('Bumper Pressed (1 = True | 0 = False)');
 legend('Bumper State');
 
 % 4) Wheel speeds
-figure;
+figure('Name','Wheel speeds');
 plot(t, vL); hold on;
 plot(t, vR);
 grid on;
@@ -74,13 +74,13 @@ title('Wheel speeds');
 legend('left', 'right');
 
 % 5) Battery voltage
-figure;
+figure('Name','Battery voltage');
 plot(t, vbat); grid on;
 xlabel('time (s)'); ylabel('battery (V)');
 title('Battery voltage');
 
 %6) BIT Status 
-figure;
+figure('Name','BIT Status');
 stairs(t, BIT_Status); hold on;
 grid on;
 xlabel('time (s)'); ylabel('BIT Stauts');
