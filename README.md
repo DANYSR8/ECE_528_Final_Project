@@ -93,7 +93,15 @@ The main interfaces and peripherals can be seen in the table below. It provides 
 
 The laptop controller is an executable file that was programmed in C. It takes the keyboard strokes as inputs using the WASD and space keys for the core functionality for controlling the motor direction and stoppage. It also takes additional keys to perform special commands/actions, such as H setting an initial home position, R commanding the rover to enter its RTS mode to go to its home position, M to mute/enable the link/communication connection, and lastly Q being the command to exit the laptop controller C program. 
 
-~ INSERT table of Keyboard commands ~
+| Key | Command |
+|---|---|
+| `W` / `S` | Forward / Back |
+| `A` / `D` | Spin Left / Right |
+| `Space` | Stop, and Clear a Bumper |
+| `H` | Set Home Position |
+| `M` | Mute sending (link-loss test) |
+| `R` | Manual Return to Start (RTS) |
+| `Q` | Quit Rover Control Program |
 
 In short, the C program is set up/works by opening a COM port to connect to the Bluetooth module. The way this is implemented in the program is by calling `CreateFileA("\\\\.\\COM7")`, where we input the COM port that the laptop assigned to the Bluetooth module. Additionally, the code uses `_kbhit()/_getch()` so that keys are not blocking the program as a whole while reading each keystroke. The keystrokes are latching, so one press of the key is remembered until the next keystroke is given. The way the program reads incoming data and writes out commands is by using the `ReadFile`/`WriteFile` functions. The program ultimately uses the `GetTickCount64()`, which is the laptop's internal timer, functioning as a stopwatch whenever the program begins, counting up in milliseconds.  
 
@@ -210,7 +218,7 @@ The module is connected to the eUSCI_A2 and implements a ring buffer for receivi
 
 A quick analogy on why the ring buffer was used can be thought of like this. Without the buffer, the main loop must wait at the "door" for each byte and loses bytes that arrive together. So by using the ISR, it drops every byte into a "mailbox" and the loop checks when it has time. 
 
-~INSERT RING BUFFER IMAGE HERE ~
+![RingBuffer](./05%20-%20Presentation/Images/RingBuffer.png)
 
 ***Troubleshooting that Occurred***
 
@@ -413,7 +421,7 @@ To measure the rover's battery supply, we use a basic implementation of the ADC1
 
 However, the ADC only accepts a voltage range of 0 V to 3.3 V. This meant that we needed to bring the 9.6 V of the battery pack down into that range instead of measuring it directly from the switched battery (VSW) pin. A voltage divider was used to accomplish this, specifically using resistor values of 33 kΩ (top) and 10 kΩ (bottom) to form a 0.2326 ratio. The divider only draws about 0.22 mA from the battery (9.6 V / 43 kΩ). The output node was then fed into P6.0 / A15 (J1.2), since that pin was not being occupied. The image and equation below show the setup.
 
-~INSERT VOLTAGE DIVIDER~
+![VoltageDivider](./05%20-%20Presentation/Images/VoltageDivider.png)
 
 $$\frac{R_{bottom}}{R_{top}+R_{bottom}}=\frac{10k}{33k+10k}=0.2326$$
 
@@ -523,7 +531,7 @@ void Odom_Update(int32_t deltaL_ticks, int32_t deltaR_ticks)
 
 The RTS functionality was implemented in a way that allows it to be entered either automatically when the communication link is lost, or manually by pressing the `R` key, which sends a `GO_HOME` command. Once it enters RTS mode, it works as a state machine that uses the odometry readings as feedback, which can be seen below.
 
-~ Insert Presentation Diagram ~
+![RTS_OpenLoop](./05%20-%20Presentation/Images/RTS_OpenLoop.png)
 
 The first thing it does is take the current odometry readings and calculate a straight line and the associated heading target so that it can return to the initial starting point. This target is recalculated every 20 ms step as the rover moves.
 
